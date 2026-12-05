@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор эффективности оружия</title>
+<style>
+body{font-family:Arial,sans-serif;max-width:1100px;margin:30px auto;padding:20px;background:#f2f2f2;color:#222}
+h2,h3{margin-top:0}.inputs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:flex;flex-direction:column;gap:5px;font-size:14px}
+input,select{padding:10px;font-size:15px;border:1px solid #aaa;border-radius:5px;width:100%;box-sizing:border-box;background:white}
+button{padding:10px 15px;border:0;border-radius:5px;cursor:pointer;font-size:14px;margin:4px 3px 4px 0}
+button:hover{opacity:.85}.save-btn{background:#237a3b;color:white;font-size:16px;padding:12px 25px}
+.load-btn{background:#2876bd;color:white}.delete-btn{background:#bd3535;color:white}
+.results,.history{margin-top:25px;padding:18px;background:white;border-radius:8px}
+.result{display:flex;justify-content:space-between;gap:15px;padding:9px 0;border-bottom:1px solid #ddd}
+.result:last-child{border-bottom:0}.value{font-weight:bold;text-align:right}
+.error{color:#b00020;margin-top:15px}.success{color:#237a3b;margin-top:10px}
+.table-scroll-top{width:100%;height:20px;overflow-x:auto;overflow-y:hidden;margin-bottom:4px}
+.table-scroll-top-inner{height:1px}.table-wrap{width:100%;max-height:65vh;overflow:auto;position:relative}
+.table-wrap table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:13px;white-space:nowrap}
+.table-wrap th,.table-wrap td{padding:9px;border:1px solid #ddd;text-align:center;background:white}
+.table-wrap thead th{position:sticky;top:0;z-index:5;background:#eee}
+.table-wrap th:nth-child(1),.table-wrap td:nth-child(1){position:sticky;left:0;min-width:48px;width:48px;z-index:3}
+.table-wrap th:nth-child(2),.table-wrap td:nth-child(2){position:sticky;left:48px;min-width:160px;width:160px;z-index:3}
+.table-wrap thead th:nth-child(-n+2){z-index:7;background:#e2e2e2}
+.table-wrap td:nth-child(1),.table-wrap td:nth-child(2){text-align:left}
+.table-wrap th:nth-child(2),.table-wrap td:nth-child(2){box-shadow:3px 0 4px rgba(0,0,0,.12)}
+.empty{color:#777;padding:15px 0}.modules-panel{margin:18px 0;padding:15px;border:1px solid #ddd;border-radius:7px;background:#fafafa}
+.modules-grid{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr));gap:12px}
+.module-note{color:#555;font-size:13px;margin:10px 0 0;line-height:1.5}
+.km-cell{font-weight:bold;color:#176b35}.best-modules{font-weight:bold}
+.ideal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:10px}
+.ideal-item{background:white;border:1px solid #e1e1e1;border-radius:5px;padding:8px}
+.ideal-item span{display:block;color:#666;font-size:12px;margin-bottom:4px}.ideal-item strong{font-size:14px}
+.formula{margin-top:12px;padding:10px 12px;background:#fff;border:1px solid #e1e1e1;border-radius:5px;font-family:Arial,sans-serif;font-size:13px;line-height:1.65}
+@media(max-width:600px){.inputs{grid-template-columns:1fr}.modules-grid{grid-template-columns:1fr}body{padding:12px}}
+</style>
+</head>
+<body>
+<h2>Калькулятор эффективности оружия</h2>
+<div class="inputs">
+<label>Название оружия<input id="name" type="text" placeholder="Например: Абзац"></label>
+<label>Тип оружия<input id="type" type="text" placeholder="Например: Дробовик"></label>
+<label>Урон за выстрел (Dmg)<input id="dmg" type="number" value="188" min="0.001" step="any"></label>
+<label>Скорострельность (Speed), выстр./мин<input id="speed" type="number" value="168" min="0.001" step="any"></label>
+<label>Ёмкость магазина (Ammo)<input id="ammo" type="number" value="8" min="1" step="1"></label>
+<label>Перезарядка (Reload), сек<input id="reload" type="number" value="12" min="0" step="any"></label>
+<label>Дальность (Far), м<input id="far" type="number" value="0" min="0" step="any"></label>
+<label>Точность (Aim), %<input id="aim" type="number" value="100" min="0" max="100" step="any"></label>
+</div>
+<div style="margin-top:18px"><button class="save-btn" onclick="saveWeapon()">Сохранить</button><button onclick="clearInputs()">Очистить поля</button></div>
+<div class="error" id="error"></div><div class="success" id="success"></div>
+<div class="results">
+<h3>Результаты расчёта</h3>
+<div class="result"><span>Урон в минуту (DPM)</span><span class="value" id="dpm">—</span></div>
+<div class="result"><span>Урон в секунду (DPS)</span><span class="value" id="dps">—</span></div>
+<div class="result"><span>Интервал между выстрелами</span><span class="value" id="interval">—</span></div>
+<div class="result"><span>Время стрельбы магазином</span><span class="value" id="burst">—</span></div>
+<div class="result"><span>Эффективная скорострельность</span><span class="value" id="effectiveSpeed">—</span></div>
+<div class="result"><span>Выстрелов для 1000 урона</span><span class="value" id="shots1000">—</span></div>
+<div class="result"><span>TTK 1000</span><span class="value" id="ttk1000">—</span></div>
+<div class="result"><span>Выстрелов для 2000 урона</span><span class="value" id="shots2000">—</span></div>
+<div class="result"><span>TTK 2000</span><span class="value" id="ttk2000">—</span></div>
+<div class="result"><span>Выстрелов для 5000 урона</span><span class="value" id="shots5000">—</span></div>
+<div class="result"><span>TTK 5000</span><span class="value" id="ttk5000">—</span></div>
+<div class="result"><span>Дальность (Far)</span><span class="value" id="farResult">—</span></div>
+<div class="result"><span>Точность (Aim)</span><span class="value" id="aimResult">—</span></div>
+</div>
+<div class="history">
+<h3>История сохранённого оружия</h3><p id="historyCount">Сохранено оружия: 0</p>
+<div class="modules-panel">
+<h3>Автоматический эталон и подбор улучшений</h3>
+<div id="idealInfo" class="module-note">Эталон будет рассчитан автоматически после добавления оружия.</div>
+<p class="module-note">Автоматически проверяются все допустимые сочетания трёх модулей (с повторениями). Проценты складываются от исходных характеристик. В таблице характеристики и КМ динамически переключаются между базовыми и выбранными вручную значениями.</p>
+<hr style="border:0;border-top:1px solid #ddd;margin:15px 0">
+<h3>Ручной подбор модулей</h3>
+<div class="modules-grid">
+<label>Модуль в слоте 1<select id="manualModule1"></select></label>
+<label>Модуль в слоте 2<select id="manualModule2"></select></label>
+<label>Модуль в слоте 3<select id="manualModule3"></select></label>
+</div>
+<p class="module-note">Выбранные модули применяются ко всем орудиям в таблице. При пустых слотах показываются базовые характеристики; при выборе модулей значения в тех же столбцах пересчитываются. Пустой слот не добавляет модуль. Если Ammo = 1, бонус скорости игнорируется; бонус урона и перезарядки продолжает действовать.</p>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px">
+<label>Тип оружия<select id="typeFilter" style="padding:10px;border-radius:5px"><option value="all">Все типы</option></select></label>
+<label>Сортировать по<select id="sortField" style="padding:10px;border-radius:5px">
+<option value="type">Тип оружия</option><option value="maxKM" selected>Максимальный КМ</option><option value="currentKM">Текущий КМ</option><option value="dpm">DPM — урон в минуту</option><option value="ttk1000">TTK 1000</option><option value="ttk2000">TTK 2000</option><option value="ttk5000">TTK 5000</option><option value="dmg">Dmg — урон за выстрел</option><option value="effectiveSpeed">Speed — скорострельность</option><option value="far">Far — дальность</option><option value="aim">Aim — точность</option><option value="name">Название оружия</option>
+</select></label>
+<label>Направление<select id="sortDirection" style="padding:10px;border-radius:5px"><option value="desc">От лучших ↓</option><option value="asc">От худших ↑</option></select></label>
+</div>
+<div class="table-scroll-top" id="tableScrollTop"><div class="table-scroll-top-inner" id="tableScrollTopInner"></div></div>
+<div class="table-wrap" id="tableWrap"><table id="historyTableElement">
+<thead><tr><th>№</th><th>Оружие</th><th>Тип</th><th>Dmg</th><th>Speed</th><th>DPM</th><th>TTK 1000</th><th>TTK 2000</th><th>TTK 5000</th><th>Far</th><th>Aim</th><th>КМ</th><th>Максимальный КМ</th><th>Лучшие модули</th><th>Действия</th></tr></thead>
+<tbody id="historyTable"></tbody></table></div>
+<div style="margin-top:15px"><button onclick="exportHistory()">Экспорт истории</button><button onclick="importHistory()">Импорт истории</button><input id="importFile" type="file" accept=".json,application/json" style="display:none"></div>
+</div>
+<script>
+"use strict";
+const STORAGE_KEY="weaponCalculatorHistory";
+
+/* Здесь можно закомментировать любой отсутствующий в игре модуль. */
+const MODULES={
+ "1":{dmg:0,speed:0.40,reload:0},
+ "2":{dmg:0,speed:0.30,reload:-0.30},
+ "3":{dmg:0.30,speed:0.30,reload:0},
+ "4":{dmg:0.40,speed:0.20,reload:0},
+ "5":{dmg:0.40,speed:0,reload:0},
+ "6":{dmg:0,speed:0,reload:-0.40}
+};
+let currentResult=null;
+const $=id=>document.getElementById(id);
+const getInput=id=>$(id).value;
+const setInput=(id,value)=>$(id).value=value;
+function fmt(value){return Number(value).toLocaleString("ru-RU",{maximumFractionDigits:2});}
+function calculateWeaponStats(dmg,speed,ammo,reload){
+ const interval=ammo===1?reload:60/speed;
+ const burst=(ammo-1)*interval;
+ const cycle=burst+reload;
+ const effectiveSpeed=cycle>0?ammo*60/cycle:0;
+ const dpm=dmg*effectiveSpeed,dps=dpm/60;
+ function ttkFor(target){
+  const shots=Math.ceil(target/dmg);
+  const reloads=Math.floor((shots-1)/ammo);
+  const normalIntervals=(shots-1)-reloads;
+  return {shots,time:normalIntervals*interval+reloads*reload};
+ }
+ const a=ttkFor(1000),b=ttkFor(2000),c=ttkFor(5000);
+ return {interval,burst,effectiveSpeed,dpm,dps,shots1000:a.shots,ttk1000:a.time,shots2000:b.shots,ttk2000:b.time,shots5000:c.shots,ttk5000:c.time};
+}
+function calculate(){
+ const name=getInput("name").trim(),type=getInput("type").trim()||"Без типа";
+ const dmg=Number(getInput("dmg")),speed=Number(getInput("speed")),ammo=Number(getInput("ammo")),reload=Number(getInput("reload")),far=Number(getInput("far")),aim=Number(getInput("aim"));
+ $("error").textContent="";$("success").textContent="";
+ const ids=["dpm","dps","interval","burst","effectiveSpeed","shots2000","ttk2000","shots5000","ttk5000","farResult","aimResult","shots1000","ttk1000"];
+ if(!Number.isFinite(dmg)||dmg<=0||!Number.isFinite(speed)||speed<=0||!Number.isInteger(ammo)||ammo<1||!Number.isFinite(reload)||reload<0||(ammo===1&&reload===0)||!Number.isFinite(far)||far<0||!Number.isFinite(aim)||aim<0||aim>100){
+  currentResult=null;ids.forEach(id=>$(id).textContent="—");$("error").textContent="Проверь параметры. Для магазина из одного патрона перезарядка должна быть больше нуля.";return null;
+ }
+ const stats=calculateWeaponStats(dmg,speed,ammo,reload);
+ currentResult={name,type,dmg,speed,ammo,reload,far,aim,...stats};
+ $("dpm").textContent=fmt(stats.dpm);$("dps").textContent=fmt(stats.dps);
+ $("interval").textContent=fmt(stats.interval)+" сек";$("burst").textContent=fmt(stats.burst)+" сек";
+ $("effectiveSpeed").textContent=fmt(stats.effectiveSpeed)+" выстр./мин";
+ [1000,2000,5000].forEach(t=>{$("shots"+t).textContent=stats["shots"+t];$("ttk"+t).textContent=fmt(stats["ttk"+t])+" сек";});
+ $("farResult").textContent=fmt(far)+" м";$("aimResult").textContent=fmt(aim)+" %";return currentResult;
+}
+function isValidWeapon(x){
+ if(!x||typeof x.name!=="string")return false;
+ const d=Number(x.dmg),s=Number(x.speed),a=Number(x.ammo),r=Number(x.reload),f=Number(x.far),m=Number(x.aim);
+ return Number.isFinite(d)&&d>0&&Number.isFinite(s)&&s>0&&Number.isInteger(a)&&a>=1&&Number.isFinite(r)&&r>=0&&!(a===1&&r===0)&&Number.isFinite(f)&&f>=0&&Number.isFinite(m)&&m>=0&&m<=100;
+}
+function normalizeWeapon(x){
+ const dmg=Number(x.dmg),speed=Number(x.speed),ammo=Number(x.ammo),reload=Number(x.reload);
+ return {...x,type:typeof x.type==="string"&&x.type.trim()?x.type.trim():"Без типа",dmg,speed,ammo,reload,far:Number(x.far),aim:Number(x.aim),...calculateWeaponStats(dmg,speed,ammo,reload)};
+}
+function getHistory(){try{const d=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");return Array.isArray(d)?d.filter(isValidWeapon).map(normalizeWeapon):[];}catch{return [];}}
+function setHistory(h){localStorage.setItem(STORAGE_KEY,JSON.stringify(h));}
+function generateModuleCombinations(){
+ const ids=Object.keys(MODULES).sort((a,b)=>Number(a)-Number(b)),out=[];
+ function rec(start,chosen){if(chosen.length===3){out.push([...chosen]);return;}for(let i=start;i<ids.length;i++){chosen.push(ids[i]);rec(i,chosen);chosen.pop();}}
+ rec(0,[]);return out;
+}
+const MODULE_COMBINATIONS=generateModuleCombinations();
+function applyModules(item,selected){
+ let db=0,sb=0,rb=0;
+ selected.filter(Boolean).forEach(id=>{const m=MODULES[id];if(m){db+=m.dmg;sb+=m.speed;rb+=m.reload;}});
+ const dmg=item.dmg*(1+db);
+ const speed=item.ammo===1?item.speed:item.speed*(1+sb);
+ const reload=item.reload*(1+rb);
+ if(reload<=0)return null;
+// if(item.ammo===1 && reload<3.5) reload=3.5;
+ return {...item,dmg,speed,reload,...calculateWeaponStats(dmg,speed,item.ammo,reload)};
+}
+function buildIdealWeapon(history){
+ if(!history.length)return null;
+
+ const eTtk2000=Math.min(...history.map(x=>x.ttk2000));
+ const eTtk5000=Math.min(...history.map(x=>x.ttk5000));
+
+ return {
+  dpm:Math.max(...history.map(x=>x.dpm)),
+  ttk2000:eTtk2000,
+  ttk5000:eTtk5000,
+  ttk:(eTtk2000+eTtk5000)/2,
+  far:1000,
+  aim:100
+ };
+}
+function ratio(actual,reference){if(reference>0)return Math.max(0,actual/reference);return actual<=0?1:0;}
+function calculateKM(item,ideal){
+ if(!ideal)return 0;
+ const wTtk=(item.ttk2000+item.ttk5000)/2;
+ const kDpm=ratio(item.dpm,ideal.dpm);
+ const kTtk=ratio(ideal.ttk,wTtk);
+ const kFar=Math.min(1,ratio(item.far,ideal.far));
+ const kAim=Math.min(1,ratio(item.aim,ideal.aim));
+ return 100*(0.4*kDpm+0.4*kTtk+0.1*kFar+0.1*kAim);
+}
+function findBestModules(item,ideal){
+ let best=null;
+ MODULE_COMBINATIONS.forEach(mods=>{const w=applyModules(item,mods);if(!w)return;const km=calculateKM(w,ideal);if(!best||km>best.km+1e-10)best={modules:mods,weapon:w,km};});
+ if(!best){const w={...item,...calculateWeaponStats(item.dmg,item.speed,item.ammo,item.reload)};best={modules:[],weapon:w,km:calculateKM(w,ideal)};}
+ return best;
+}
+const MODULE_NAMES={
+ "1":"Speed +40%",
+ "2":"Speed +30%, Reload −30%",
+ "3":"Dmg +30%, Speed +30%",
+ "4":"Dmg +40%, Speed +20%",
+ "5":"Dmg +40%",
+ "6":"Reload −40%"
+};
+function moduleNames(ids){return ids.map(id=>MODULE_NAMES[id]||("Модуль "+id)).join(" / ");}
+function populateManualSelectors(){
+ ["manualModule1","manualModule2","manualModule3"].forEach(id=>{
+  const s=$(id);s.innerHTML="";
+  const none=document.createElement("option");none.value="";none.textContent="— Не установлен —";s.appendChild(none);
+  Object.keys(MODULES).sort((a,b)=>Number(a)-Number(b)).forEach(mid=>{const o=document.createElement("option");o.value=mid;o.textContent="Модуль "+mid+" — "+MODULE_NAMES[mid];s.appendChild(o);});
+ });
+}
+function getManualModules(){return ["manualModule1","manualModule2","manualModule3"].map(id=>$(id).value).filter(Boolean);}
+function saveWeapon(){
+ const r=calculate();if(!r)return;if(!r.name){$("error").textContent="Введи название оружия.";return;}
+ const h=getHistory();h.unshift({...r,id:Date.now()+"-"+Math.random().toString(36).slice(2,8),savedAt:new Date().toLocaleString("ru-RU")});
+ try{setHistory(h);}catch{$("error").textContent="Не удалось сохранить запись. Возможно, переполнено хранилище браузера.";return;}
+ $("success").textContent="Оружие «"+r.name+"» сохранено.";renderHistory();
+}
+function renderHistory(){
+ const history=getHistory(),table=$("historyTable");
+ $("historyCount").textContent="Сохранено оружия: "+history.length;
+ const ideal=buildIdealWeapon(history);
+ if(!ideal){$("idealInfo").textContent="Эталон будет рассчитан после добавления корректных записей с ненулевой перезарядкой.";}
+ else{
+$("idealInfo").innerHTML=`
+<div>Эталон рассчитан по лучшим показателям сохранённых орудий независимо друг от друга.</div>
+<div class="ideal-grid">
+<div class="ideal-item"><span>DPM</span><strong>${fmt(ideal.dpm)}</strong></div>
+<div class="ideal-item"><span>TTK 2000</span><strong>${fmt(ideal.ttk2000)} сек</strong></div>
+<div class="ideal-item"><span>TTK 5000</span><strong>${fmt(ideal.ttk5000)} сек</strong></div>
+<div class="ideal-item"><span>FAR</span><strong>1000 м</strong></div>
+<div class="ideal-item"><span>AIM</span><strong>100%</strong></div>
+</div>
+<div style="margin-top:8px">Проверяется ${MODULE_COMBINATIONS.length} комбинаций модулей на каждое оружие.</div>`;
+ }
+ const filter=$("typeFilter"),old=filter.value||"all",types=[...new Set(history.map(x=>x.type))].sort((a,b)=>a.localeCompare(b,"ru"));
+ filter.innerHTML='<option value="all">Все типы</option>';types.forEach(t=>{const o=document.createElement("option");o.value=t;o.textContent=t;filter.appendChild(o);});filter.value=types.includes(old)?old:"all";
+ const manual=getManualModules();
+ const rows=history.filter(x=>filter.value==="all"||x.type===filter.value).map(x=>{
+  const base={...x,...calculateWeaponStats(x.dmg,x.speed,x.ammo,x.reload)};
+const best=findBestModules(x,ideal);
+const selected=manual.length?applyModules(x,manual):base;
+
+return {
+  ...(selected||base),
+  currentKM:selected?calculateKM(selected,ideal):null,
+  maxKM:best.km,
+  bestModules:best.modules,
+  selectionValid:!!selected
+};
+ });
+ const field=$("sortField").value,desc=$("sortDirection").value==="desc";
+ rows.sort((a,b)=>{let av=a[field],bv=b[field];if(field==="name"||field==="type")return desc?String(bv||"").localeCompare(String(av||""),"ru"):String(av||"").localeCompare(String(bv||""),"ru");const timeField=["ttk1000","ttk2000","ttk5000"].includes(field);
+  return (desc!==timeField)?Number(bv)-Number(av):Number(av)-Number(bv);});
+ table.innerHTML="";
+ if(!rows.length){table.innerHTML='<tr><td colspan="15" class="empty">Нет оружия для отображения.</td></tr>';updateTableScrollWidth();return;}
+ rows.forEach((x,i)=>{
+  const tr=document.createElement("tr");
+  const vals=[i+1,x.name,x.type,fmt(x.dmg),fmt(x.speed),fmt(x.dpm),fmt(x.ttk1000)+" сек",fmt(x.ttk2000)+" сек",fmt(x.ttk5000)+" сек",fmt(x.far)+" м",fmt(x.aim)+" %",x.selectionValid?fmt(x.currentKM):"Недопустимо",fmt(x.maxKM),x.bestModules.join(" + ")||"—"];
+  vals.forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;if(j===11||j===12)td.className="km-cell";if(j===13){td.className="best-modules";td.title=moduleNames(x.bestModules);}tr.appendChild(td);});
+  const actions=document.createElement("td"),load=document.createElement("button"),del=document.createElement("button");
+  load.className="load-btn";load.textContent="Загрузить";load.addEventListener("click",()=>loadWeapon(x.id));
+  del.className="delete-btn";del.textContent="Удалить";del.addEventListener("click",()=>deleteWeapon(x.id));
+  actions.append(load,del);tr.appendChild(actions);table.appendChild(tr);
+ });
+ updateTableScrollWidth();
+}
+function loadWeapon(id){const x=getHistory().find(v=>v.id===id);if(!x)return;["name","type","dmg","speed","ammo","reload","far","aim"].forEach(k=>setInput(k,x[k]));calculate();window.scrollTo({top:0,behavior:"smooth"});$("success").textContent="Загружено: "+x.name;}
+function deleteWeapon(id){if(!confirm("Удалить эту запись из истории?"))return;setHistory(getHistory().filter(x=>x.id!==id));renderHistory();}
+function clearInputs(){["name","type","dmg","speed","ammo","reload","far","aim"].forEach(k=>setInput(k,""));calculate();$("success").textContent="";}
+function exportHistory(){const blob=new Blob([JSON.stringify(getHistory(),null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="weapon-history.json";a.click();URL.revokeObjectURL(url);}
+function importHistory(){$("importFile").value="";$("importFile").click();}
+$("importFile").addEventListener("change",async function(){
+ const file=this.files[0];if(!file)return;
+ try{const imported=JSON.parse(await file.text());if(!Array.isArray(imported)||!imported.every(isValidWeapon))throw new Error("Неверный формат истории.");
+ const existing=getHistory(),ids=new Set(existing.map(x=>x.id).filter(Boolean));
+ const additions=imported.map(x=>{const n=normalizeWeapon(x);let id=x.id?String(x.id):"";if(!id||ids.has(id)){do{id=Date.now()+"-"+Math.random().toString(36).slice(2,10);}while(ids.has(id));}ids.add(id);return {...n,id};});
+ setHistory([...existing,...additions]);renderHistory();$("error").textContent="";$("success").textContent="Импортировано записей: "+additions.length;
+ }catch(e){$("error").textContent="Не удалось импортировать файл: "+e.message;}
+});
+document.querySelectorAll("input:not(#importFile)").forEach(el=>el.addEventListener("input",calculate));
+["sortField","sortDirection","typeFilter","manualModule1","manualModule2","manualModule3"].forEach(id=>$(id).addEventListener("change",renderHistory));
+const topScroll=$("tableScrollTop"),topInner=$("tableScrollTopInner"),wrap=$("tableWrap"),tableEl=$("historyTableElement");
+function updateTableScrollWidth(){topInner.style.width=tableEl.scrollWidth+"px";}
+topScroll.addEventListener("scroll",()=>{if(wrap.scrollLeft!==topScroll.scrollLeft)wrap.scrollLeft=topScroll.scrollLeft;});
+wrap.addEventListener("scroll",()=>{if(topScroll.scrollLeft!==wrap.scrollLeft)topScroll.scrollLeft=wrap.scrollLeft;});
+new MutationObserver(updateTableScrollWidth).observe($("historyTable"),{childList:true,subtree:true});
+window.addEventListener("resize",updateTableScrollWidth);
+populateManualSelectors();calculate();renderHistory();updateTableScrollWidth();
+</script>
+</body>
+</html>
